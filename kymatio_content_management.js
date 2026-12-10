@@ -1,7 +1,11 @@
 (function () {
   'use strict';
 
-  var VERSION = '2026-07-13-content-mgmt-v3';
+  // Entorno según la página: kymatio.xyz (develop...) = DEV; el resto = producción.
+  var IS_DEV = /(^|\.)kymatio\.xyz$/.test(String(window.location.hostname || '').toLowerCase());
+  var API_HOST = IS_DEV ? 'https://api-dev.kymatio.xyz' : 'https://api.kymatio.com';
+
+  var VERSION = '2026-12-10-content-mgmt-v4' + (IS_DEV ? ' · DEV' : '');
 
   var MODULE_FILES = [
     'kymatio_content_management_assets.js',
@@ -86,7 +90,7 @@
 
   // ── API helpers ──────────────────────────────────────────────────────────────
 
-  var BASE_URL = 'https://api.kymatio.com/v2/';
+  var BASE_URL = (API_HOST + '/v2/');
 
   function apiHeaders() {
     return { 'Content-Type': 'application/json', Authorization: 'Bearer ' + state.token };

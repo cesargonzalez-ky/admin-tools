@@ -1,7 +1,11 @@
 (function () {
   'use strict';
 
-  var MOD_VERSION = 'assets-v6';
+  // Entorno según la página: kymatio.xyz (develop...) = DEV; el resto = producción.
+  var IS_DEV = /(^|\.)kymatio\.xyz$/.test(String(window.location.hostname || '').toLowerCase());
+  var API_HOST = IS_DEV ? 'https://api-dev.kymatio.xyz' : 'https://api.kymatio.com';
+
+  var MOD_VERSION = 'assets-v7' + (IS_DEV ? ' · DEV' : '');
 
   if (!window.KymatioContentManagement) {
     console.error('KCM: core no cargado');
@@ -338,7 +342,7 @@
           // Si viene hash, resolver a assetId primero
           if (row.useHash && row.hash) {
             if (txt) txt.textContent = (i+1) + ' / ' + parsedRows.length + ' — resolviendo hash ' + row.hash;
-            var rg = await fetch('https://api.kymatio.com/v2/admin/mgm/assets?hash=' + encodeURIComponent(row.hash) + '&limit=1', {
+            var rg = await fetch((API_HOST + '/v2/admin/mgm/assets?hash=') + encodeURIComponent(row.hash) + '&limit=1', {
               headers: {'Authorization': 'Bearer ' + token}
             });
             var dg = await rg.json();
@@ -349,7 +353,7 @@
 
           if (txt) txt.textContent = (i+1) + ' / ' + parsedRows.length + ' — assetId ' + assetId;
 
-          var res = await fetch('https://api.kymatio.com/v2/admin/mgm/assets/' + encodeURIComponent(assetId), {
+          var res = await fetch((API_HOST + '/v2/admin/mgm/assets/') + encodeURIComponent(assetId), {
             method: 'PUT',
             headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token},
             body: JSON.stringify({psychoCode: row.psychoCode})

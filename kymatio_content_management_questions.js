@@ -1,7 +1,11 @@
 (function () {
   'use strict';
 
-  var MOD_VERSION = 'questions-v1';
+  // Entorno según la página: kymatio.xyz (develop...) = DEV; el resto = producción.
+  var IS_DEV = /(^|\.)kymatio\.xyz$/.test(String(window.location.hostname || '').toLowerCase());
+  var API_HOST = IS_DEV ? 'https://api-dev.kymatio.xyz' : 'https://api.kymatio.com';
+
+  var MOD_VERSION = 'questions-v2' + (IS_DEV ? ' · DEV' : '');
 
   if (!window.KymatioContentManagement) {
     console.error('KCM: core no cargado');
@@ -30,7 +34,7 @@
   async function fetchReferenceMaps() {
     var token = localStorage.getItem('token') || localStorage.getItem('access_token') || '';
     function apiRaw(path) {
-      return fetch('https://api.kymatio.com/v2/' + path, {
+      return fetch((API_HOST + '/v2/') + path, {
         headers: {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'}
       }).then(function(r){ return r.json(); }).then(function(d){ return d.records || []; });
     }

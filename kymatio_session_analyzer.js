@@ -1,8 +1,12 @@
 (function () {
   'use strict';
 
-  var VERSION = 'session-analyzer-40-decode-html';
-  var API = 'https://api.kymatio.com/v2';
+  // Entorno según la página: kymatio.xyz (develop...) = DEV; el resto = producción.
+  var IS_DEV = /(^|\.)kymatio\.xyz$/.test(String(window.location.hostname || '').toLowerCase());
+  var API_HOST = IS_DEV ? 'https://api-dev.kymatio.xyz' : 'https://api.kymatio.com';
+
+  var VERSION = 'session-analyzer-41-env' + (IS_DEV ? ' · DEV' : '');
+  var API = API_HOST + '/v2';
   var BATCH_SIZE = 20;
   var SLEEP_MS = 300;
 
