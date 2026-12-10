@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var MOD_VERSION = 'session-loader-v5';
+  var MOD_VERSION = 'session-loader-v6';
 
   if (!window.KymatioAdminTools) { console.error('KAT no cargado'); return; }
   var KAT = window.KymatioAdminTools;
@@ -28,6 +28,7 @@
     'social engineering': 'SOCIALENGINEERING', 'ingenieria social': 'SOCIALENGINEERING',
     'compliance': 'COMPLIANCE', 'cumplimiento': 'COMPLIANCE'
   };
+  var TEMAS_LISTA = ['Protección de datos', 'Malware', 'Comunicaciones', 'Gestión de contraseñas', 'Puesto de trabajo', 'Ingeniería social', 'Cumplimiento'];   // en el orden de TOPICS; son los valores del desplegable
   var CLAVE_A_CODIGO = {};
   TOPICS.forEach(function (t) { CLAVE_A_CODIGO[t.key] = t.code; });
 
@@ -107,7 +108,8 @@
     faltan(Q.headers, ['language', 'question_es', 'respuesta1', 'respuesta2', 'respuesta3', 'valorback1', 'valorback2', 'valorback3', 'feedback 1', 'feedback 2', 'feedback 3'], 'de preguntas');
     if (Q.headers.indexOf('tema') < 0 && Q.headers.indexOf('orden') < 0) err('En la hoja de preguntas hace falta la columna Tema o la columna Orden');
     faltan(A.headers, ['locale', 'dimension', 'title own', 'description own'], 'de acciones');
-    faltan(S.headers, ['lang', 'type', 'link (titulo)', 'url (contenido)', 'codigo id producto'], 'de assets');
+    faltan(S.headers, ['lang', 'type', 'link (titulo)', 'url (contenido)'], 'de assets');
+    if (S.headers.indexOf('tema') < 0 && S.headers.indexOf('codigo id producto') < 0) err('En la hoja de assets falta la columna Tema');
     if (res.errors.length) return res;
 
     var langSet = {};
@@ -148,19 +150,26 @@
       t.action[lang] = { title: txt(r['title own']), desc: txt(r['description own']), fila: r.__fila };
     });
 
-    // Assets (se emparejan entre idiomas por "código ID producto")
-    var porCodigo = {};
+    // Assets: la temática sale de la columna Tema (o, en Excels antiguos, del "Codigo ID producto").
+    // Se emparejan entre idiomas por temática + tipo; si hay varios del mismo tipo en una temática, el 1º con el 1º, el 2º con el 2º...
+    // (en Excels antiguos con código de producto, se sigue emparejando por ese código).
+    var porCodigo = {}, contador = {};
     S.rows.forEach(function (r) {
       var lang = norm(r['lang']);
       var cod = txt(r['codigo id producto']).trim();
       if (!lang) { err('Assets, fila ' + r.__fila + ': falta el idioma (Lang)'); return; }
       langSet[lang] = true;
-      var m = cod.toLowerCase().match(/_(dataprotection|malware|communications|passwords|workplace|socialengineering|compliance)_/);
-      if (!m) { err('Assets, fila ' + r.__fila + ': no puedo deducir la temática del código "' + cod + '"'); return; }
-      var code = CLAVE_A_CODIGO[m[1]];
+      var code = TEMA_A_CODIGO[norm(r['tema'])];
+      if (!code && !txt(r['tema']).trim()) {
+        var m = cod.toLowerCase().match(/_(dataprotection|malware|communications|passwords|workplace|socialengineering|compliance)_/);
+        if (m) code = CLAVE_A_CODIGO[m[1]];
+      }
+      if (!code) { err('Assets, fila ' + r.__fila + ': no reconozco la temática (Tema="' + txt(r['tema']) + '")'); return; }
       var type = norm(r['type']);
       if (type !== 'html' && type !== 'youtube') { err('Assets, fila ' + r.__fila + ': tipo "' + txt(r['type']) + '" no admitido (solo html o youtube)'); return; }
-      var k = code + '|' + cod.toLowerCase();
+      var ck = code + '|' + type + '|' + lang;
+      var n = (contador[ck] = (contador[ck] || 0) + 1);
+      var k = code + '|' + type + '|' + (cod ? cod.toLowerCase() : n);
       if (!porCodigo[k]) { porCodigo[k] = { code: code, type: type, per: {} }; tema(code).assets.push(porCodigo[k]); }
       var a = porCodigo[k];
       if (a.type !== type) { err('Assets, fila ' + r.__fila + ': el tipo de "' + cod + '" cambia entre idiomas'); return; }
@@ -420,21 +429,17 @@
 
   // ── Plantilla descargable ────────────────────────────────────────────────────
 
-  function buildTemplateWorkbook() {
-    var X = window.XLSX, LANGS = ['es-es', 'en-us'];
-    var NOMBRES = {
-      DATAPROTECTION: ['Data Protection', 'Protección de datos'], MALWARE: ['Malware', 'Malware'],
-      COMMUNICATIONS: ['Communications', 'Comunicaciones'], PASSWORDMANAGEMENT: ['Password Management', 'Gestión de contraseñas'],
-      WORKPLACE: ['Workplace', 'Puesto de trabajo'], SOCIALENGINEERING: ['Social Engineering', 'Ingeniería social'],
-      COMPLIANCE: ['Compliance', 'Cumplimiento']
-    };
+  function datosPlantilla() {
+    var LANGS = ['es-es', 'en-us'];
+    var NOMBRES_EN = ['Data Protection', 'Malware', 'Communications', 'Password Management', 'Workplace', 'Social Engineering', 'Compliance'];
     var leeme = [
       'PLANTILLA · Cargar sesiones desde Excel (Kymatio Admin Tools)', '',
       'Hojas obligatorias: Questions, Actions y Assets (también valen Preguntas, Acciones, Activos). Esta hoja Léeme se ignora.',
       'Las 7 temáticas deben estar completas en TODOS los idiomas que aparezcan en el Excel; si falta algo, el módulo lo indica antes de cargar.',
-      'Las filas de ejemplo son ficticias: bórralas o sobrescríbelas con las tuyas. Para añadir un idioma, añade sus filas en las tres hojas.', '',
+      'Las filas de ejemplo son ficticias: bórralas o sobrescríbelas con las tuyas. Para añadir un idioma, añade sus filas en las tres hojas.',
+      'La columna Tema (en Questions y Assets) es un desplegable con las 7 temáticas: elige una de la lista.', '',
       'QUESTIONS (1 fila por temática e idioma)',
-      '  Tema u Orden: basta una de las dos (Orden 1-7, en el orden de la plataforma). Si vienen las dos, deben coincidir.',
+      '  Tema: temática de la pregunta (desplegable).',
       '  Language: código de idioma como lo usa la plataforma (p. ej. es-es, en-us, eu). Debe ser el mismo en las tres hojas.',
       '  Question_ES: enunciado de la pregunta (en el idioma de la fila, aunque la cabecera diga ES).',
       '  Respuesta1-3 y Feedback 1-3: texto de cada respuesta y su explicación (todos obligatorios).',
@@ -444,49 +449,114 @@
       '  Locale: idioma. Dimension: DATAPROTECTION, MALWARE, COMMUNICATIONS, PASSWORDMANAGEMENT, WORKPLACE, SOCIALENGINEERING o COMPLIANCE.',
       '  Title Own y Description Own: título y descripción de la acción.', '',
       'ASSETS (1 fila por asset e idioma)',
+      '  Tema: temática a la que pertenece el asset (desplegable).',
       '  Lang: idioma. Type: html o youtube.',
-      '  Codigo ID producto: une el mismo asset entre idiomas y debe contener la temática entre guiones bajos (_dataprotection_, _malware_, _communications_, _passwords_, _workplace_, _socialengineering_, _compliance_).',
+      '  Cada asset se empareja entre idiomas por Tema + Type: la fila html de es-es con la fila html de en-us, y lo mismo con youtube.',
+      '  Si una temática lleva dos assets del mismo tipo, el primero de cada idioma se empareja con el primero de los demás, y así sucesivamente (respeta el mismo orden en todos los idiomas).',
       '  Link (Titulo): título visible. URL (Contenido): código HTML (html) o código de vídeo de YouTube de 11 caracteres (youtube).', '',
       'Al cargar, el Excel decide la traducción: con varios idiomas es manual; con uno solo se ofrece automática.'
-    ].map(function (l) { return [l]; });
-
-    var Q = [['Tema', 'Orden', 'Language', 'Question_ES', 'Respuesta1', 'Respuesta2', 'Respuesta3', 'ValorFront1', 'ValorFront2', 'ValorFront3', 'ValorBack1', 'ValorBack2', 'ValorBack3', 'Feedback 1', 'Feedback 2', 'Feedback 3']];
+    ];
+    var Q = [['Tema', 'Language', 'Question_ES', 'Respuesta1', 'Respuesta2', 'Respuesta3', 'ValorFront1', 'ValorFront2', 'ValorFront3', 'ValorBack1', 'ValorBack2', 'ValorBack3', 'Feedback 1', 'Feedback 2', 'Feedback 3']];
     var A = [['Locale', 'Dimension', 'Title Own', 'Description Own']];
-    var S = [['Lang', 'Type', 'Link (Titulo)', 'URL (Contenido)', 'Codigo ID producto']];
+    var S = [['Tema', 'Lang', 'Type', 'Link (Titulo)', 'URL (Contenido)']];
     TOPICS.forEach(function (tp, i) {
-      var nom = NOMBRES[tp.code];
+      var tema = TEMAS_LISTA[i], en = NOMBRES_EN[i];
       LANGS.forEach(function (lg) {
-        var es = lg === 'es-es', n = es ? nom[1] : nom[0];
-        Q.push([n, i + 1, lg,
-          es ? '[EJEMPLO] ¿Pregunta sobre ' + nom[1] + '?' : '[EXAMPLE] Question about ' + nom[0] + '?',
+        var es = lg === 'es-es';
+        Q.push([tema, lg,
+          es ? '[EJEMPLO] ¿Pregunta sobre ' + tema + '?' : '[EXAMPLE] Question about ' + en + '?',
           es ? 'Respuesta A' : 'Answer A', es ? 'Respuesta B (correcta)' : 'Answer B (correct)', es ? 'Respuesta C' : 'Answer C',
           1, 2, 3, 0, 1, 0,
           es ? 'Por qué A no es correcta.' : 'Why A is not correct.', es ? 'Por qué B es correcta.' : 'Why B is correct.', es ? 'Por qué C no es correcta.' : 'Why C is not correct.']);
-        A.push([lg, tp.code, es ? '[EJEMPLO] Acción: ' + nom[1] : '[EXAMPLE] Action: ' + nom[0],
-          es ? 'Descripción de la acción de ' + nom[1] + '.' : 'Description of the ' + nom[0] + ' action.']);
-        S.push([lg, 'html', es ? '[EJEMPLO] Infografía ' + nom[1] : '[EXAMPLE] ' + nom[0] + ' infographic',
-          '<h1>Contenido HTML de ejemplo</h1><p>Sustituir por el HTML real.</p>', 'EJ_' + tp.key + '_infografia_01']);
-        S.push([lg, 'youtube', es ? '[EJEMPLO] Vídeo ' + nom[1] : '[EXAMPLE] ' + nom[0] + ' video', 'dQw4w9WgXcQ', 'EJ_' + tp.key + '_video_01']);
+        A.push([lg, tp.code, es ? '[EJEMPLO] Acción: ' + tema : '[EXAMPLE] Action: ' + en,
+          es ? 'Descripción de la acción de ' + tema + '.' : 'Description of the ' + en + ' action.']);
+        S.push([tema, lg, 'html', es ? '[EJEMPLO] Infografía ' + tema : '[EXAMPLE] ' + en + ' infographic', '<h1>Contenido HTML de ejemplo</h1><p>Sustituir por el HTML real.</p>']);
+        S.push([tema, lg, 'youtube', es ? '[EJEMPLO] Vídeo ' + tema : '[EXAMPLE] ' + en + ' video', 'dQw4w9WgXcQ']);
       });
     });
-    function hoja(aoa, widths) {
-      var ws = X.utils.aoa_to_sheet(aoa);
-      ws['!cols'] = widths.map(function (w) { return { wch: w }; });
-      if (aoa.length > 1 && aoa[0].length > 1) ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: aoa[0].length - 1 } }) };
+    return {
+      leeme: leeme, Q: Q, A: A, S: S,
+      wQ: [22, 11, 42, 22, 22, 22, 11, 11, 11, 11, 11, 11, 34, 34, 34], wA: [11, 24, 38, 60], wS: [22, 11, 10, 36, 60],
+      opcionales: ['ValorFront1', 'ValorFront2', 'ValorFront3']
+    };
+  }
+
+  // Con ExcelJS: cabeceras con color y desplegable de temáticas en la columna Tema.
+  function plantillaExcelJS(EJ) {
+    var d = datosPlantilla(), wb = new EJ.Workbook();
+    var lista = { type: 'list', allowBlank: true, showErrorMessage: true, errorTitle: 'Temática no válida', error: 'Elige una de las 7 temáticas de la lista.', formulae: ['"' + TEMAS_LISTA.join(',') + '"'] };
+    var wl = wb.addWorksheet('Léeme');
+    d.leeme.forEach(function (l) { wl.addRow([l]); });
+    wl.getColumn(1).width = 150;
+    wl.getRow(1).font = { bold: true, size: 14 };
+    d.leeme.forEach(function (l, k) { if (/^(QUESTIONS|ACTIONS|ASSETS) /.test(l)) wl.getRow(k + 1).font = { bold: true }; });
+    function hoja(nombre, aoa, widths, colTema) {
+      var ws = wb.addWorksheet(nombre, { views: [{ state: 'frozen', ySplit: 1 }] });
+      aoa.forEach(function (r) { ws.addRow(r); });
+      widths.forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+      ws.getRow(1).eachCell(function (c) {
+        var opc = d.opcionales.indexOf(String(c.value)) >= 0;
+        c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: opc ? 'FF6B7280' : 'FF1F3A5F' } };
+        c.alignment = { vertical: 'middle', wrapText: true };
+      });
+      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: aoa[0].length } };
+      if (colTema) for (var r = 2; r <= 500; r++) ws.getCell(r, colTema).dataValidation = lista;
       return ws;
     }
-    var wb = X.utils.book_new();
-    var wl = X.utils.aoa_to_sheet(leeme); wl['!cols'] = [{ wch: 150 }];
-    X.utils.book_append_sheet(wb, wl, 'Léeme');
-    X.utils.book_append_sheet(wb, hoja(Q, [22, 8, 11, 42, 22, 22, 22, 11, 11, 11, 11, 11, 11, 34, 34, 34]), 'Questions');
-    X.utils.book_append_sheet(wb, hoja(A, [11, 24, 38, 60]), 'Actions');
-    X.utils.book_append_sheet(wb, hoja(S, [11, 10, 36, 60, 34]), 'Assets');
+    hoja('Questions', d.Q, d.wQ, 1);
+    hoja('Actions', d.A, d.wA, 0);
+    hoja('Assets', d.S, d.wS, 1);
     return wb;
   }
 
-  async function descargarPlantilla() {
+  // Sin ExcelJS (por si no carga): mismo contenido con SheetJS, sin desplegable ni colores.
+  function plantillaSheetJS() {
+    var X = window.XLSX, d = datosPlantilla(), wb = X.utils.book_new();
+    function hoja(aoa, widths) {
+      var ws = X.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = widths.map(function (w) { return { wch: w }; });
+      ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: aoa[0].length - 1 } }) };
+      return ws;
+    }
+    var wl = X.utils.aoa_to_sheet(d.leeme.map(function (l) { return [l]; })); wl['!cols'] = [{ wch: 150 }];
+    X.utils.book_append_sheet(wb, wl, 'Léeme');
+    X.utils.book_append_sheet(wb, hoja(d.Q, d.wQ), 'Questions');
+    X.utils.book_append_sheet(wb, hoja(d.A, d.wA), 'Actions');
+    X.utils.book_append_sheet(wb, hoja(d.S, d.wS), 'Assets');
+    return wb;
+  }
+
+  async function loadExcelJS() {
+    if (window.ExcelJS) return true;
+    var urls = ['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'];
+    for (var i = 0; i < urls.length; i++) {
+      var ok = await new Promise(function (resolve) {
+        var sc = document.createElement('script');
+        sc.src = urls[i]; sc.onload = function () { resolve(true); }; sc.onerror = function () { resolve(false); };
+        setTimeout(function () { resolve(false); }, 12000);   // por si la red no responde
+        document.head.appendChild(sc);
+      });
+      if (ok && window.ExcelJS) return true;
+    }
+    return false;
+  }
+
+  var NOMBRE_PLANTILLA = 'Plantilla sesiones concienciacion.xlsx';
+
+  async function descargarPlantilla() {   // devuelve true si lleva desplegable
+    if (await loadExcelJS()) {
+      var buf = await plantillaExcelJS(window.ExcelJS).xlsx.writeBuffer();
+      var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = NOMBRE_PLANTILLA;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      return true;
+    }
     await loadXlsx();
-    window.XLSX.writeFile(buildTemplateWorkbook(), 'Plantilla sesiones concienciacion.xlsx');
+    window.XLSX.writeFile(plantillaSheetJS(), NOMBRE_PLANTILLA);
+    return false;
   }
 
   function renderGui(container, kat) {
@@ -598,7 +668,7 @@
     $('kym-sl-orig').onchange = renderNames;
 
     $('kym-sl-tpl').onclick = async function () {
-      try { await descargarPlantilla(); kat.showToast && kat.showToast('Plantilla descargada', 'ok'); }
+      try { var conLista = await descargarPlantilla(); kat.showToast('Plantilla descargada' + (conLista ? '' : ' (sin desplegable: no se pudo cargar ExcelJS)'), conLista ? 'ok' : 'err'); }
       catch (ex) { kat.showToast ? kat.showToast('No se pudo generar la plantilla: ' + ex.message, 'error') : alert(ex.message); }
     };
 
