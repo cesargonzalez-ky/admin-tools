@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var MOD_VERSION = 'session-loader-v4';
+  var MOD_VERSION = 'session-loader-v5';
 
   if (!window.KymatioAdminTools) { console.error('KAT no cargado'); return; }
   var KAT = window.KymatioAdminTools;
@@ -418,6 +418,77 @@
 
   // ── Interfaz ─────────────────────────────────────────────────────────────────
 
+  // ── Plantilla descargable ────────────────────────────────────────────────────
+
+  function buildTemplateWorkbook() {
+    var X = window.XLSX, LANGS = ['es-es', 'en-us'];
+    var NOMBRES = {
+      DATAPROTECTION: ['Data Protection', 'Protección de datos'], MALWARE: ['Malware', 'Malware'],
+      COMMUNICATIONS: ['Communications', 'Comunicaciones'], PASSWORDMANAGEMENT: ['Password Management', 'Gestión de contraseñas'],
+      WORKPLACE: ['Workplace', 'Puesto de trabajo'], SOCIALENGINEERING: ['Social Engineering', 'Ingeniería social'],
+      COMPLIANCE: ['Compliance', 'Cumplimiento']
+    };
+    var leeme = [
+      'PLANTILLA · Cargar sesiones desde Excel (Kymatio Admin Tools)', '',
+      'Hojas obligatorias: Questions, Actions y Assets (también valen Preguntas, Acciones, Activos). Esta hoja Léeme se ignora.',
+      'Las 7 temáticas deben estar completas en TODOS los idiomas que aparezcan en el Excel; si falta algo, el módulo lo indica antes de cargar.',
+      'Las filas de ejemplo son ficticias: bórralas o sobrescríbelas con las tuyas. Para añadir un idioma, añade sus filas en las tres hojas.', '',
+      'QUESTIONS (1 fila por temática e idioma)',
+      '  Tema u Orden: basta una de las dos (Orden 1-7, en el orden de la plataforma). Si vienen las dos, deben coincidir.',
+      '  Language: código de idioma como lo usa la plataforma (p. ej. es-es, en-us, eu). Debe ser el mismo en las tres hojas.',
+      '  Question_ES: enunciado de la pregunta (en el idioma de la fila, aunque la cabecera diga ES).',
+      '  Respuesta1-3 y Feedback 1-3: texto de cada respuesta y su explicación (todos obligatorios).',
+      '  ValorBack1-3: 1 en la respuesta correcta y 0 en las demás. Exactamente una correcta por pregunta.',
+      '  ValorFront1-3 (opcional): si no se rellena se usa 1, 2, 3.', '',
+      'ACTIONS (1 fila por temática e idioma)',
+      '  Locale: idioma. Dimension: DATAPROTECTION, MALWARE, COMMUNICATIONS, PASSWORDMANAGEMENT, WORKPLACE, SOCIALENGINEERING o COMPLIANCE.',
+      '  Title Own y Description Own: título y descripción de la acción.', '',
+      'ASSETS (1 fila por asset e idioma)',
+      '  Lang: idioma. Type: html o youtube.',
+      '  Codigo ID producto: une el mismo asset entre idiomas y debe contener la temática entre guiones bajos (_dataprotection_, _malware_, _communications_, _passwords_, _workplace_, _socialengineering_, _compliance_).',
+      '  Link (Titulo): título visible. URL (Contenido): código HTML (html) o código de vídeo de YouTube de 11 caracteres (youtube).', '',
+      'Al cargar, el Excel decide la traducción: con varios idiomas es manual; con uno solo se ofrece automática.'
+    ].map(function (l) { return [l]; });
+
+    var Q = [['Tema', 'Orden', 'Language', 'Question_ES', 'Respuesta1', 'Respuesta2', 'Respuesta3', 'ValorFront1', 'ValorFront2', 'ValorFront3', 'ValorBack1', 'ValorBack2', 'ValorBack3', 'Feedback 1', 'Feedback 2', 'Feedback 3']];
+    var A = [['Locale', 'Dimension', 'Title Own', 'Description Own']];
+    var S = [['Lang', 'Type', 'Link (Titulo)', 'URL (Contenido)', 'Codigo ID producto']];
+    TOPICS.forEach(function (tp, i) {
+      var nom = NOMBRES[tp.code];
+      LANGS.forEach(function (lg) {
+        var es = lg === 'es-es', n = es ? nom[1] : nom[0];
+        Q.push([n, i + 1, lg,
+          es ? '[EJEMPLO] ¿Pregunta sobre ' + nom[1] + '?' : '[EXAMPLE] Question about ' + nom[0] + '?',
+          es ? 'Respuesta A' : 'Answer A', es ? 'Respuesta B (correcta)' : 'Answer B (correct)', es ? 'Respuesta C' : 'Answer C',
+          1, 2, 3, 0, 1, 0,
+          es ? 'Por qué A no es correcta.' : 'Why A is not correct.', es ? 'Por qué B es correcta.' : 'Why B is correct.', es ? 'Por qué C no es correcta.' : 'Why C is not correct.']);
+        A.push([lg, tp.code, es ? '[EJEMPLO] Acción: ' + nom[1] : '[EXAMPLE] Action: ' + nom[0],
+          es ? 'Descripción de la acción de ' + nom[1] + '.' : 'Description of the ' + nom[0] + ' action.']);
+        S.push([lg, 'html', es ? '[EJEMPLO] Infografía ' + nom[1] : '[EXAMPLE] ' + nom[0] + ' infographic',
+          '<h1>Contenido HTML de ejemplo</h1><p>Sustituir por el HTML real.</p>', 'EJ_' + tp.key + '_infografia_01']);
+        S.push([lg, 'youtube', es ? '[EJEMPLO] Vídeo ' + nom[1] : '[EXAMPLE] ' + nom[0] + ' video', 'dQw4w9WgXcQ', 'EJ_' + tp.key + '_video_01']);
+      });
+    });
+    function hoja(aoa, widths) {
+      var ws = X.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = widths.map(function (w) { return { wch: w }; });
+      if (aoa.length > 1 && aoa[0].length > 1) ws['!autofilter'] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: aoa[0].length - 1 } }) };
+      return ws;
+    }
+    var wb = X.utils.book_new();
+    var wl = X.utils.aoa_to_sheet(leeme); wl['!cols'] = [{ wch: 150 }];
+    X.utils.book_append_sheet(wb, wl, 'Léeme');
+    X.utils.book_append_sheet(wb, hoja(Q, [22, 8, 11, 42, 22, 22, 22, 11, 11, 11, 11, 11, 11, 34, 34, 34]), 'Questions');
+    X.utils.book_append_sheet(wb, hoja(A, [11, 24, 38, 60]), 'Actions');
+    X.utils.book_append_sheet(wb, hoja(S, [11, 10, 36, 60, 34]), 'Assets');
+    return wb;
+  }
+
+  async function descargarPlantilla() {
+    await loadXlsx();
+    window.XLSX.writeFile(buildTemplateWorkbook(), 'Plantilla sesiones concienciacion.xlsx');
+  }
+
   function renderGui(container, kat) {
     var parsed = null;
     var store = (function () { var a = document.querySelector('#app'); return a && a.__vue_app__ && a.__vue_app__.config.globalProperties.$store; })();
@@ -443,7 +514,8 @@
         '<label style="cursor:pointer"><input type="radio" name="kym-sl-mode" id="kym-sl-mode-create" checked> Crear sesión nueva</label>' +
         '<label style="cursor:pointer"><input type="radio" name="kym-sl-mode" id="kym-sl-mode-modify"> Modificar una existente</label>' +
       '</div>' +
-      '<div style="margin-bottom:10px"><label style="display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:4px">Excel</label>' +
+      '<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><label style="font-size:12px;font-weight:700;color:#475569">Excel</label>' +
+        '<button type="button" id="kym-sl-tpl" style="padding:4px 10px;border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer">⬇ Descargar plantilla</button></div>' +
         '<input type="file" id="kym-sl-file" accept=".xlsx,.xlsm" style="font-size:13px;width:100%;box-sizing:border-box"></div>' +
       '<div id="kym-sl-report" style="display:none;margin-bottom:10px;border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.6"></div>' +
       '<div style="margin-bottom:10px"><label style="display:block;font-size:12px;font-weight:700;color:#475569;margin-bottom:4px" id="kym-sl-code-label">Código único de la sesión nueva</label>' +
@@ -524,6 +596,11 @@
     $('kym-sl-mode-modify').onchange = syncMode;
     $('kym-sl-trans').onchange = renderNames;
     $('kym-sl-orig').onchange = renderNames;
+
+    $('kym-sl-tpl').onclick = async function () {
+      try { await descargarPlantilla(); kat.showToast && kat.showToast('Plantilla descargada', 'ok'); }
+      catch (ex) { kat.showToast ? kat.showToast('No se pudo generar la plantilla: ' + ex.message, 'error') : alert(ex.message); }
+    };
 
     $('kym-sl-file').onchange = async function (e) {
       var file = e.target.files && e.target.files[0];
