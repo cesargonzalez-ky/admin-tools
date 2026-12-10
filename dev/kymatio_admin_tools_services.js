@@ -27,8 +27,45 @@
     { id: 20, label: 'MFA (Múltiple Factor de Autenticación)' },
     { id: 21, label: 'Vishing' },
     { id: 22, label: 'Neurovishing', disabled: true },
-    { id: 23, label: 'Formación (NIS...)' }
+    { id: 23, label: 'Formación (NIS...)' },
+    { id: 24, label: 'API_V3' },
+    { id: 25, label: 'SCORM' }
   ];
+
+  var MOD_VERSION = 'services-v2';
+  var CONSTANTS_URL = 'https://api-dev.kymatio.xyz/v2/misc/constants/SERVICETYPE_';
+
+  // 'SERVICETYPE_TEMP_POST_PHISHING' → 'Temp_Post_Phishing'
+  function formatServiceName(constName) {
+    var n = String(constName || '').replace(/^SERVICE_?TYPE_/i, '').toLowerCase();
+    return n.split('_').map(function (p) { return p ? p.charAt(0).toUpperCase() + p.slice(1) : p; }).join('_');
+  }
+
+  // Servicios que la plataforma define: [{ id, name }]. Ignora valores no numéricos e ids repetidos.
+  async function fetchPlatformServices(tools) {
+    var token = tools.state && tools.state.token;
+    var res = await fetch(CONSTANTS_URL, { headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token } });
+    var d = await res.json();
+    if (!res.ok) throw new Error((d && (d.message || d.userMessage || (d.records && d.records.devMessage))) || 'Error HTTP ' + res.status);
+    var rec = (d && d.records) || {}, seen = {}, out = [];
+    Object.keys(rec).forEach(function (k) {
+      var id = Number(rec[k]);
+      if (!isFinite(id) || rec[k] === '' || rec[k] === null || seen[id]) return;
+      seen[id] = true;
+      out.push({ id: id, name: k });
+    });
+    return out;
+  }
+
+  // Lista conocida + los servicios de la plataforma que el módulo no tenía definidos (ordenados por id)
+  function mergeServices(known, platform) {
+    var have = {};
+    known.forEach(function (s) { have[s.id] = true; });
+    var extra = platform.filter(function (p) { return !have[p.id]; }).map(function (p) {
+      return { id: p.id, label: formatServiceName(p.name) || ('Servicio ' + p.id), detected: true, constName: p.name };
+    });
+    return known.concat(extra).sort(function (a, b) { return a.id - b.id; });
+  }
 
   function renderGui(container, tools) {
     var $ = tools.$;
@@ -37,8 +74,15 @@
 
     container.innerHTML = '<div style="padding:14px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;color:#64748b">Cargando servicios...</div>';
 
-    tools.loadCompanyData()
-      .then(function (data) {
+    var platformError = null;
+    Promise.all([
+      tools.loadCompanyData(),
+      fetchPlatformServices(tools).catch(function (e) { platformError = e; return []; })
+    ])
+      .then(function (res) {
+        var data = res[0];
+        var services = mergeServices(SERVICES, res[1]);
+        var nuevos = services.filter(function (s) { return s.detected; });
         var dist = (data.servicesRaw && data.servicesRaw.distribution) || {};
         var userSvcs = dist.USER || [];
         var adminSvcs = dist.ADMIN || [];
@@ -49,14 +93,15 @@
         }
 
         var html = '';
-        html += '<div style="margin-bottom:10px"><span style="font-size:11px;font-weight:600;color:#64748b">SERVICIOS</span></div>';
+        html += '<div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-size:11px;font-weight:600;color:#64748b">SERVICIOS</span>' +
+          '<span style="font-size:11px;color:#94a3b8">v: ' + escHtml(MOD_VERSION) + (nuevos.length ? ' · ' + nuevos.length + ' detectado' + (nuevos.length === 1 ? '' : 's') + ' automáticamente' : '') + '</span></div>';
         html += '<div id="kym-adm-services-list" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px">';
 
-        SERVICES.forEach(function (svc) {
+        services.forEach(function (svc) {
           var checked = isActive(svc.id) ? 'checked' : '';
           var disabled = svc.disabled ? 'disabled' : '';
           var opacity = svc.disabled ? 'opacity:.5;cursor:not-allowed;' : 'cursor:pointer;';
-          html += '<label id="kym-svc-row-' + svc.id + '" style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;border:1px solid #e2e8f0;background:#f8fafc;' + opacity + (svc.id === 5 ? 'grid-column:1/-1;' : '') + '">';
+          html += '<label id="kym-svc-row-' + svc.id + '"' + (svc.detected ? ' title="Servicio detectado automáticamente en la plataforma (' + escHtml(svc.constName) + ')"' : '') + ' style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;border:1px solid #e2e8f0;background:#f8fafc;' + opacity + (svc.id === 5 ? 'grid-column:1/-1;' : '') + '">';
           html += '<input type="checkbox" id="kym-svc-' + svc.id + '" value="' + svc.id + '" ' + checked + ' ' + disabled + ' style="width:15px;height:15px;accent-color:#1e293b;cursor:pointer">';
           html += '<span style="flex:1;font-size:12px">' + svc.id + ' — ' + escHtml(svc.label) + '</span>';
 
@@ -76,6 +121,7 @@
         });
 
         html += '</div>';
+        if (platformError) html += '<div style="margin:-6px 0 12px;font-size:11px;color:#b45309">No se pudo consultar la lista de servicios de la plataforma (' + escHtml(platformError.message) + '): se muestran solo los conocidos. Al guardar se conservan los servicios que no se vean.</div>';
         html += '<button id="kym-adm-services-save" style="width:100%;background:#1e293b;color:white;border:none;padding:9px;border-radius:6px;font-weight:600;cursor:pointer;font-size:13px">&#10003; Guardar servicios</button>';
         html += '<div id="kym-adm-services-status" style="display:none"></div>';
 
@@ -94,7 +140,7 @@
           }
         }
 
-        SERVICES.forEach(function (svc) {
+        services.forEach(function (svc) {
           updateSvcRow(svc.id);
           var cb = $('kym-svc-' + svc.id);
           if (!cb || svc.disabled) return;
@@ -136,7 +182,7 @@
           var status = $('kym-adm-services-status');
           var active = [];
 
-          SERVICES.forEach(function (svc) {
+          services.forEach(function (svc) {
             if (svc.id === 5) return;
             var cb = $('kym-svc-' + svc.id);
             if (cb && cb.checked) active.push(svc.id);
@@ -165,6 +211,18 @@
             }
           }
 
+          // Servicios de la empresa que el módulo no puede mostrar (p. ej. nuevos y sin poder consultar la plataforma):
+          // se conservan tal como estaban, rol por rol, para no borrarlos al guardar
+          var shown = {};
+          services.forEach(function (sv) { shown[sv.id] = true; });
+          var kept = {};
+          [['USER', userList], ['CONTROLLER', ctrlList], ['ADMIN', adminList]].forEach(function (par) {
+            (distNow[par[0]] || []).forEach(function (id) {
+              if (!shown[id]) { if (par[1].indexOf(id) < 0) par[1].push(id); kept[id] = true; }
+            });
+          });
+          var keptIds = Object.keys(kept).map(Number).sort(function (a, b) { return a - b; });
+
           userList.sort(function (a, b) { return a - b; });
           ctrlList.sort(function (a, b) { return a - b; });
           adminList.sort(function (a, b) { return a - b; });
@@ -182,7 +240,7 @@
                 RESELLER: reseller
               }
             });
-            setStatus(status, '&#10003; Servicios guardados correctamente', 'ok');
+            setStatus(status, '&#10003; Servicios guardados correctamente' + (keptIds.length ? ' (se han conservado servicios que el módulo no muestra: ' + keptIds.join(', ') + ')' : ''), 'ok');
           } catch (e) {
             setStatus(status, '&#10007; Error: ' + escHtml(e.message), 'err');
           }
@@ -196,6 +254,7 @@
   KAT.registerModule({
     key: 'services',
     label: 'Servicios',
+    version: MOD_VERSION,
     icon: '&#9881;',
     order: 10,
     getJson: function (d) {
