@@ -257,14 +257,14 @@
 
       for(var i=0;i<locales.length;i++){
         var loc = locales[i];
-        var cj = await safeFetchJson('https://api.kymatio.com/v2/controller/campaigns/'+encodeURIComponent(cid)+'/templates/'+encodeURIComponent(typeId)+'?locale='+encodeURIComponent(loc));
+        var cj = await safeFetchJson((window.KymatioAdminTools.apiHost + '/v2/controller/campaigns/')+encodeURIComponent(cid)+'/templates/'+encodeURIComponent(typeId)+'?locale='+encodeURIComponent(loc));
         var tcid = extractTemplateCampaignIdFromController(cj);
         if(tcid){ templateCampaignId = tcid; firstController = cj.records || {}; firstLocale = loc; break; }
       }
       if(!templateCampaignId) return { show:false, reason:'sin plantilla asociada', typeId:typeId };
 
       // Única comprobación de propiedad en listado. No se llama a admin/mgm aquí para no ralentizar.
-      var detailJson = await safeFetchJson('https://api.kymatio.com/v2/campaigns/templates/'+encodeURIComponent(templateCampaignId)+'?companyId='+encodeURIComponent(cid));
+      var detailJson = await safeFetchJson((window.KymatioAdminTools.apiHost + '/v2/campaigns/templates/')+encodeURIComponent(templateCampaignId)+'?companyId='+encodeURIComponent(cid));
       var detailRec = detailJson && detailJson.records ? detailJson.records : null;
       var owner = detailRec ? getOwnerFromRecord(detailRec) : null;
       var detailLocales = localesFromTemplateDetail(detailJson);
@@ -301,7 +301,7 @@
         status(st,'⌛ Cargando plantillas propias con comprobaciones mínimas...','info');
         var cid=currentCompanyId();
         state.cid=cid;
-        var json=await fetchJson('https://api.kymatio.com/v2/controller/campaigns/'+encodeURIComponent(cid)+'/types');
+        var json=await fetchJson((window.KymatioAdminTools.apiHost + '/v2/controller/campaigns/')+encodeURIComponent(cid)+'/types');
         var available=extractList(json);
         var stats={available:available.length, own:0, inherited:0, unconfirmed:0, loading:false};
 
@@ -492,11 +492,11 @@
 
         // La vista se carga siempre desde controller con el locale seleccionado.
         // En HAP, admin/mgm puede ignorar ?locale y devolver otro idioma; por eso no se usa como fuente visual salvo que coincida.
-        var ctrl=await safeFetchJson('https://api.kymatio.com/v2/controller/campaigns/'+encodeURIComponent(cid)+'/templates/'+encodeURIComponent(typeId)+'?locale='+encodeURIComponent(loc));
+        var ctrl=await safeFetchJson((window.KymatioAdminTools.apiHost + '/v2/controller/campaigns/')+encodeURIComponent(cid)+'/templates/'+encodeURIComponent(typeId)+'?locale='+encodeURIComponent(loc));
         var controllerRec=(ctrl && ctrl.records) || item._controllerRecord || {};
         var ctrlError = ctrl && ctrl._katError;
 
-        var admin = await safeFetchJson('https://api.kymatio.com/v2/admin/mgm/campaigns/templates/'+encodeURIComponent(tplid)+'?locale='+encodeURIComponent(loc));
+        var admin = await safeFetchJson((window.KymatioAdminTools.apiHost + '/v2/admin/mgm/campaigns/templates/')+encodeURIComponent(tplid)+'?locale='+encodeURIComponent(loc));
         var adminError = admin && admin._katError;
         var adminRec = admin && admin.records && admin.records.configuration ? admin.records : null;
         var adminLocale = adminLocaleOf(adminRec);
@@ -587,7 +587,7 @@
         var token = localStorage.getItem('token');
         if(tplid && allLocales.length > 1) {
           Promise.all(allLocales.map(function(loc) {
-            return fetch('https://api.kymatio.com/v2/admin/mgm/campaigns/templates/'+encodeURIComponent(tplid)+'?locale='+encodeURIComponent(loc), {
+            return fetch((window.KymatioAdminTools.apiHost + '/v2/admin/mgm/campaigns/templates/')+encodeURIComponent(tplid)+'?locale='+encodeURIComponent(loc), {
               headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}
             }).then(function(r){ return r.json(); }).then(function(j) {
               var rec = j && j.records;
@@ -634,9 +634,9 @@
       if(mode==='create'){
         if(!confirm('Se va a crear una plantilla de Vishing en '+org()+'.\n\n¿Quieres continuar?')) return;
         status(st,'⌛ Creando armazón...','info');
-        var r=await fetchJson('https://api.kymatio.com/v2/admin/mgm/campaigns/types',{method:'POST',body:JSON.stringify(skeleton(f))}); console.log('Vishing BORRADOR armazón',r); f.campaignTypeId=extractCampaignTypeId(r); $('kat-vtypeid').value=f.campaignTypeId;
+        var r=await fetchJson((window.KymatioAdminTools.apiHost + '/v2/admin/mgm/campaigns/types'),{method:'POST',body:JSON.stringify(skeleton(f))}); console.log('Vishing BORRADOR armazón',r); f.campaignTypeId=extractCampaignTypeId(r); $('kat-vtypeid').value=f.campaignTypeId;
         status(st,'⌛ Creando contenido...','info');
-        var tr=await fetchJson('https://api.kymatio.com/v2/admin/mgm/campaigns/templates',{method:'POST',body:JSON.stringify(template(f))}); console.log('Vishing BORRADOR contenido',tr);
+        var tr=await fetchJson((window.KymatioAdminTools.apiHost + '/v2/admin/mgm/campaigns/templates'),{method:'POST',body:JSON.stringify(template(f))}); console.log('Vishing BORRADOR contenido',tr);
         status(st,'✓ Plantilla creada correctamente. campaignTypeId: '+h(f.campaignTypeId),'ok');
       } else {
         if(!f.campaignTypeId) throw new Error('No hay campaignTypeId.');
@@ -645,8 +645,8 @@
         }
         if(!confirm('Se va a guardar el contenido.\n\nSolo se permite porque la configuración completa se ha cargado correctamente.\n\n¿Continuar?')) return;
         var payload=template(f);
-        if(tplid){ status(st,'⌛ Actualizando contenido...','info'); await fetchJson('https://api.kymatio.com/v2/admin/mgm/campaigns/templates/'+encodeURIComponent(tplid),{method:'PUT',body:JSON.stringify(payload)}); status(st,'✓ Contenido actualizado correctamente.','ok'); }
-        else { status(st,'⌛ Guardando contenido nuevo...','info'); await fetchJson('https://api.kymatio.com/v2/admin/mgm/campaigns/templates',{method:'POST',body:JSON.stringify(payload)}); status(st,'✓ Contenido creado correctamente. Revisa si el armazón necesita dictionary para este idioma.','ok'); }
+        if(tplid){ status(st,'⌛ Actualizando contenido...','info'); await fetchJson((window.KymatioAdminTools.apiHost + '/v2/admin/mgm/campaigns/templates/')+encodeURIComponent(tplid),{method:'PUT',body:JSON.stringify(payload)}); status(st,'✓ Contenido actualizado correctamente.','ok'); }
+        else { status(st,'⌛ Guardando contenido nuevo...','info'); await fetchJson((window.KymatioAdminTools.apiHost + '/v2/admin/mgm/campaigns/templates'),{method:'POST',body:JSON.stringify(payload)}); status(st,'✓ Contenido creado correctamente. Revisa si el armazón necesita dictionary para este idioma.','ok'); }
       }
     }
 

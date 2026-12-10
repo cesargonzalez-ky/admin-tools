@@ -55,11 +55,7 @@
     }
 
     function getApiBase() {
-      var host = String(window.location.hostname || '').toLowerCase();
-      if (host.indexOf('dev') >= 0 || host.indexOf('api-dev') >= 0 || host.indexOf('kymatio.xyz') >= 0) {
-        return 'https://api-dev.kymatio.xyz/v2';
-      }
-      return 'https://api.kymatio.com/v2';
+      return window.KymatioAdminTools.apiHost + '/v2';   // entorno detectado por el núcleo
     }
 
     var apiBase = getApiBase();

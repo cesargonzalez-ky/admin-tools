@@ -6,7 +6,7 @@
   if (!window.KymatioAdminTools) { console.error('KAT no cargado'); return; }
   var KAT = window.KymatioAdminTools;
 
-  var API_SESSIONS = 'https://api.kymatio.com/v2/admin/mgm/sessions';
+  var API_SESSIONS = (window.KymatioAdminTools.apiHost + '/v2/admin/mgm/sessions');
   var PAUSE_MS = 400;   // pausa entre llamadas a la API
 
   // Las 7 temáticas de una sesión de concienciación, en el orden de la plataforma
@@ -395,7 +395,7 @@
   }
 
   async function nombreEmpresa(id) {
-    try { var c = await api('GET', 'https://api.kymatio.com/v2/admin/stakeholders/companies/' + id); return (c && c.name) || ''; }
+    try { var c = await api('GET', (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + id); return (c && c.name) || ''; }
     catch (e) { return ''; }
   }
 

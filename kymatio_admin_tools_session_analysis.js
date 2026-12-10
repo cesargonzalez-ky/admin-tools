@@ -14,7 +14,7 @@
   }
 
   async function apiCall(path) {
-    var res = await fetch('https://api.kymatio.com/v2/' + path, { headers: apiHeaders() });
+    var res = await fetch((window.KymatioAdminTools.apiHost + '/v2/') + path, { headers: apiHeaders() });
     var d = await res.json();
     if (!res.ok) throw new Error((d && d.message) || 'HTTP ' + res.status);
     return d.records || d;

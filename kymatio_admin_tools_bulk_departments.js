@@ -12,7 +12,7 @@
   }
 
   async function apiCall(method, path, body) {
-    var res = await fetch('https://api.kymatio.com/v2/' + path, {
+    var res = await fetch((window.KymatioAdminTools.apiHost + '/v2/') + path, {
       method: method,
       headers: apiHeaders(),
       body: body ? JSON.stringify(body) : undefined

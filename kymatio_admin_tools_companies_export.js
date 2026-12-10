@@ -12,7 +12,7 @@
 
   async function fetchCompanies() {
     var token = localStorage.getItem('token') || localStorage.getItem('access_token') || '';
-    var url = 'https://api.kymatio.com/v2/admin/stakeholders/companies/' + ROOT_COMPANY_ID +
+    var url = (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + ROOT_COMPANY_ID +
               '/companies?tags=true&services=true&environment=true';
     var res = await fetch(url, { headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token } });
     var d = await res.json();

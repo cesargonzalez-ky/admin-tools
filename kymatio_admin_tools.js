@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2026-11-25-sidebar-v6';
+  var VERSION = '2026-12-10-env-v7';
 
   var MODULE_FILES = [
     'kymatio_admin_tools_services.js',
@@ -141,7 +141,12 @@
     collapsed: localStorage.getItem('kym-panel-collapsed') === '1'
   };
 
+  // Entorno según la página donde se ejecuta: develop.kymatio.xyz (y subdominios de kymatio.xyz) = DEV; el resto = producción.
+  var IS_DEV = /(^|\.)kymatio\.xyz$/.test(String(window.location.hostname || '').toLowerCase());
+
   var KAT = {
+    env: IS_DEV ? 'dev' : 'prod',
+    apiHost: IS_DEV ? 'https://api-dev.kymatio.xyz' : 'https://api.kymatio.com',
     state: state,
     $: $,
     escHtml: escHtml,
@@ -206,7 +211,7 @@
     if (state.companyData && !force) return state.companyData;
     if (!state.companyId) throw new Error('No se ha podido detectar la empresa activa. Selecciona una empresa y pulsa "Actualizar empresa y datos".');
     if (!state.token) throw new Error('No se ha encontrado token en localStorage. Aseg\u00farate de estar logado en Kymatio.');
-    var url = 'https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(state.companyId) + '?environment=true&journey=true&services=true';
+    var url = (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(state.companyId) + '?environment=true&journey=true&services=true';
     var res = await fetch(url, { headers: apiHeaders() });
     var d = await res.json();
     if (!res.ok) throw new Error((d && (d.message || (d.records && d.records.devMessage))) || 'Error HTTP ' + res.status);
@@ -216,7 +221,7 @@
 
   async function putCompanyPayload(payload) {
     if (!state.companyId) throw new Error('No hay empresa seleccionada.');
-    var url = 'https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(state.companyId);
+    var url = (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(state.companyId);
     var res = await fetch(url, { method: 'PUT', headers: apiHeaders(), body: JSON.stringify(payload) });
     var d = await res.json();
     if (!res.ok) throw new Error((d && (d.message || (d.records && d.records.devMessage))) || 'Error HTTP ' + res.status);
@@ -410,6 +415,7 @@
     contentHeader.innerHTML =
       '<div>' +
         '<div style="font-size:11px;font-weight:700;letter-spacing:.5px;opacity:.7">KYMATIO ADMIN TOOLS</div>' +
+        (IS_DEV ? '<div style="display:inline-block;margin:2px 0;padding:1px 7px;border-radius:4px;background:#f59e0b;color:#1e293b;font-size:10px;font-weight:800">ENTORNO DEV</div>' : '') +
         '<div style="font-size:10px;opacity:.5">' + escHtml(VERSION) + '</div>' +
       '</div>';
 

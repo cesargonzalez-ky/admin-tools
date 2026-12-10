@@ -164,7 +164,7 @@
       }
 
       try {
-        var r1 = await fetch('https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(companyId) + '/people?login=true&email=true&allstatus=2', { headers: apiHeaders() });
+        var r1 = await fetch((window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(companyId) + '/people?login=true&email=true&allstatus=2', { headers: apiHeaders() });
         var d1 = await r1.json();
         if (!r1.ok) throw new Error((d1 && (d1.message || (d1.records && d1.records.devMessage))) || 'Error HTTP ' + r1.status);
 
@@ -179,7 +179,7 @@
           return String(a.email || '').localeCompare(String(b.email || ''));
         });
 
-        var r2 = await fetch('https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(companyId) + '/departments', { headers: apiHeaders() });
+        var r2 = await fetch((window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(companyId) + '/departments', { headers: apiHeaders() });
         var d2 = await r2.json();
         if (!r2.ok) throw new Error((d2 && (d2.message || (d2.records && d2.records.devMessage))) || 'Error HTTP ' + r2.status);
 
@@ -258,7 +258,7 @@
         return { ok: false, msg: 'Departamento no encontrado en la plataforma: "' + deptName + '"' };
       }
 
-      var res = await fetch('https://api.kymatio.com/v2/admin/stakeholders/people/' + encodeURIComponent(user.stakeholderId), {
+      var res = await fetch((window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/people/') + encodeURIComponent(user.stakeholderId), {
         method: 'PATCH',
         headers: apiHeaders(),
         body: JSON.stringify({ stakeholderDepartmentId: deptId })

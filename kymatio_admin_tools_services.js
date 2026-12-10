@@ -33,7 +33,7 @@
   ];
 
   var MOD_VERSION = 'services-v2';
-  var CONSTANTS_URL = 'https://api.kymatio.com/v2/misc/constants/SERVICETYPE_';
+  var CONSTANTS_URL = (window.KymatioAdminTools.apiHost + '/v2/misc/constants/SERVICETYPE_');
 
   // 'SERVICETYPE_TEMP_POST_PHISHING' → 'Temp_Post_Phishing'
   function formatServiceName(constName) {

@@ -140,7 +140,7 @@
 
       try {
         var res = await fetch(
-          'https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(companyId) + '/people?stakeholderDepartmentParentName=true&stakeholderDepartmentId=true&avatar=true&email=true&authentication=true&locale=true&timezone=true&phoneNumber=true&environment=true&login=true&tags=true',
+          (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(companyId) + '/people?stakeholderDepartmentParentName=true&stakeholderDepartmentId=true&avatar=true&email=true&authentication=true&locale=true&timezone=true&phoneNumber=true&environment=true&login=true&tags=true',
           { headers: apiHeaders() }
         );
         var data = await res.json();
@@ -320,7 +320,7 @@
         return { ok: false, skipped: true, msg: 'Usuario sin stakeholderId' };
       }
 
-      var res = await fetch('https://api.kymatio.com/v2/admin/stakeholders/people/' + encodeURIComponent(stakeholderId), {
+      var res = await fetch((window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/people/') + encodeURIComponent(stakeholderId), {
         method: 'DELETE',
         headers: apiHeaders()
       });

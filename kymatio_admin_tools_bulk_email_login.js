@@ -121,7 +121,7 @@
 
       try {
         var res = await fetch(
-          'https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(companyId) + '/people?login=true&email=true',
+          (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(companyId) + '/people?login=true&email=true',
           { headers: apiHeaders() }
         );
         var data = await res.json();
@@ -174,7 +174,7 @@
       if (newEmail) payload.email = newEmail;
       if (newLogin && newLogin.trim()) payload.login = newLogin.trim();
 
-      var res = await fetch('https://api.kymatio.com/v2/admin/stakeholders/people/' + encodeURIComponent(user.stakeholderId), {
+      var res = await fetch((window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/people/') + encodeURIComponent(user.stakeholderId), {
         method: 'PUT',
         headers: apiHeaders(),
         body: JSON.stringify(payload)

@@ -132,7 +132,7 @@
 
       try {
         var r1 = await fetch(
-          'https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(companyId) + '/people?login=true&email=true',
+          (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(companyId) + '/people?login=true&email=true',
           { headers: apiHeaders() }
         );
         var d1 = await r1.json();
@@ -145,7 +145,7 @@
         });
 
         var r2 = await fetch(
-          'https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(companyId) + '/departments',
+          (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(companyId) + '/departments',
           { headers: apiHeaders() }
         );
         var d2 = await r2.json();
@@ -240,7 +240,7 @@
       var deptId = deptMap[normalizedDept];
       if (!deptId) return { ok: false, msg: 'Departamento no encontrado: "' + deptName + '"' };
 
-      var res = await fetch('https://api.kymatio.com/v2/admin/stakeholders/people/' + encodeURIComponent(user.stakeholderId), {
+      var res = await fetch((window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/people/') + encodeURIComponent(user.stakeholderId), {
         method: 'PUT',
         headers: apiHeaders(),
         body: JSON.stringify({

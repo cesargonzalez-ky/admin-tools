@@ -187,7 +187,7 @@
       addLog('Cargando departamentos...', 'info');
       deptMap = {};
       var res = await fetch(
-        'https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(tools.state.companyId) + '/departments',
+        (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(tools.state.companyId) + '/departments',
         { headers: apiHeaders() }
       );
 
@@ -211,7 +211,7 @@
       addLog('Cargando usuarios existentes...', 'info');
       try {
         var res = await fetch(
-          'https://api.kymatio.com/v2/admin/stakeholders/companies/' + encodeURIComponent(tools.state.companyId) + '/people?login=true&email=true',
+          (window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/companies/') + encodeURIComponent(tools.state.companyId) + '/people?login=true&email=true',
           { headers: apiHeaders() }
         );
         var data = await res.json();
@@ -318,7 +318,7 @@
       var payload = buildPayload(row, validation.deptId, dateLaunch);
 
       try {
-        var res = await fetch('https://api.kymatio.com/v2/admin/stakeholders/people', {
+        var res = await fetch((window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/people'), {
           method: 'POST',
           headers: apiHeaders(),
           body: JSON.stringify(payload)
@@ -335,7 +335,7 @@
         var existingId = isDuplicate ? findUserByEmail(validation.email) : null;
 
         if (existingId) {
-          var putRes = await fetch('https://api.kymatio.com/v2/admin/stakeholders/people/' + encodeURIComponent(existingId), {
+          var putRes = await fetch((window.KymatioAdminTools.apiHost + '/v2/admin/stakeholders/people/') + encodeURIComponent(existingId), {
             method: 'PUT',
             headers: apiHeaders(),
             body: JSON.stringify(payload)
